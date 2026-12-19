@@ -1,55 +1,122 @@
 import streamlit as st
 import json
 import pickle
+import os
 import numpy as np
 import tensorflow as tf
 import warnings
 
-# Mengabaikan pesan warning TensorFlow agar terminal terlihat bersih
+# Matikan warning TensorFlow & oneDNN biar terminal bersih
 warnings.filterwarnings('ignore')
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 
 # ==========================================
 # 1. KONFIGURASI HALAMAN WEB
 # ==========================================
-st.set_page_config(page_title="Chatbot Kesehatan Mental", page_icon="")
+st.set_page_config(
+    page_title="Chatbot Kesehatan Mental",
+    page_icon="🧠",
+    layout="centered"
+)
 
 # ==========================================
-# 2. LOAD MODEL & DATA
+# 2. LOAD MODEL & DATA (dengan error handling)
 # ==========================================
-@st.cache_resource # Agar tidak meload model berulang kali saat web di-refresh
+
+# Daftar file yang WAJIB ada
+REQUIRED_FILES = {
+    'model_mental_health.keras': 'Model Neural Network (.keras)',
+    'tfidf_vectorizer.pkl': 'TF-IDF Vectorizer (.pkl)',
+    'label_encoder.pkl': 'Label Encoder (.pkl)',
+    'data_intents.json': 'Dataset Intents (.json)'
+}
+
+def check_required_files():
+    """Cek apakah semua file yang dibutuhkan ada di folder."""
+    missing = []
+    for filename, description in REQUIRED_FILES.items():
+        if not os.path.exists(filename):
+            missing.append((filename, description))
+    return missing
+
+@st.cache_resource(show_spinner="Sedang memuat model AI...")
 def load_models():
-    # Memuat model Neural Network (.keras)
-    model = tf.keras.models.load_model('model_mental_health.keras')
+    """Load semua model dan data. Return (model, vectorizer, label_encoder, data, missing_files)."""
+    # Cek file dulu sebelum load
+    missing = check_required_files()
+    if missing:
+        return None, None, None, None, missing
     
-    # Memuat TF-IDF Vectorizer (.pkl)
-    with open('tfidf_vectorizer.pkl', 'rb') as f:
-        vectorizer = pickle.load(f)
+    try:
+        model = tf.keras.models.load_model('model_mental_health.keras')
         
-    # Memuat Label Encoder (.pkl)
-    with open('label_encoder.pkl', 'rb') as f:
-        label_encoder = pickle.load(f)
+        with open('tfidf_vectorizer.pkl', 'rb') as f:
+            vectorizer = pickle.load(f)
+            
+        with open('label_encoder.pkl', 'rb') as f:
+            label_encoder = pickle.load(f)
+            
+        with open('data_intents.json', 'r', encoding='utf-8') as f:
+            data = json.load(f)
         
-    # Memuat Dataset JSON
-    with open('data_intents.json', 'r') as f:
-        data = json.load(f)
+        # Validasi struktur JSON
+        if 'intents' not in data:
+            return None, None, None, None, [('data_intents.json', 'File JSON tidak memiliki key "intents"')]
         
-    return model, vectorizer, label_encoder, data
+        return model, vectorizer, label_encoder, data, []
+        
+    except Exception as e:
+        return None, None, None, None, [('Error', f'Gagal memuat file: {str(e)}')]
 
 # Eksekusi fungsi load
-model, vectorizer, label_encoder, data = load_models()
+model, vectorizer, label_encoder, data, missing_files = load_models()
+
+# ==========================================
+# 3. TAMPILAN ERROR JIKA FILE HILANG
+# ==========================================
+if missing_files:
+    st.error("⚠️ **File yang dibutuhkan tidak ditemukan!**")
+    st.write("Aplikasi tidak bisa berjalan karena file berikut tidak ada di folder project:")
+    for filename, description in missing_files:
+        st.warning(f"📄 **{filename}** — {description}")
+    
+    st.divider()
+    st.info("""
+    **Cara memperbaiki:**
+    1. Pastikan file-file di atas berada di folder yang **sama** dengan `app.py`
+    2. Jika deploy ke GitHub, pastikan file `.keras` dan `.pkl` sudah di-upload (jangan di-`.gitignore`)
+    3. Refresh halaman setelah file ditambahkan
+    """)
+    st.stop()  # ⛔ Stop eksekusi di sini, gak crash
 
 # Buat kamus untuk mempermudah pencarian jawaban berdasarkan tag
 intents_dict = {intent['tag']: intent['responses'] for intent in data['intents']}
 
 # ==========================================
-# 3. TAMPILAN UI (USER INTERFACE)
+# 4. TAMPILAN UI (USER INTERFACE)
 # ==========================================
-st.title("Chatbot Informasi Kesehatan Mental")
-st.write("Halo! Saya adalah asisten virtual. Silakan tanya seputar edukasi kesehatan mental. Perlu diingat, saya bukan pengganti psikolog atau psikiater.")
+st.title("🧠 Chatbot Informasi Kesehatan Mental")
+st.write("Halo! Saya adalah asisten virtual. Silakan tanya seputar edukasi kesehatan mental. Perlu diingat, saya **bukan pengganti psikolog atau psikiater**.")
+
+# Sidebar info
+with st.sidebar:
+    st.header("ℹ️ Tentang Chatbot")
+    st.write("Chatbot ini menggunakan:")
+    st.markdown("- **Neural Network** (TensorFlow)")
+    st.markdown("- **TF-IDF Vectorizer**")
+    st.markdown("- **Label Encoder**")
+    st.divider()
+    st.caption("Dibuat dengan ❤️ untuk edukasi kesehatan mental")
 
 # Menyimpan riwayat chat di session state
 if "messages" not in st.session_state:
     st.session_state.messages = []
+
+# Tombol clear chat
+if st.sidebar.button("🗑️ Hapus Riwayat Chat"):
+    st.session_state.messages = []
+    st.rerun()
 
 # Menampilkan riwayat chat sebelumnya
 for message in st.session_state.messages:
@@ -57,9 +124,8 @@ for message in st.session_state.messages:
         st.markdown(message["content"])
 
 # ==========================================
-# 4. LOGIKA CHATBOT (INPUT USER & NLP)
+# 5. LOGIKA CHATBOT (INPUT USER & NLP)
 # ==========================================
-# Kotak input chat di bagian bawah
 if prompt := st.chat_input("Ketik pesanmu di sini..."):
     
     # Tampilkan pesan user
@@ -67,24 +133,33 @@ if prompt := st.chat_input("Ketik pesanmu di sini..."):
     with st.chat_message("user"):
         st.markdown(prompt)
 
-    # --- PROSES NLP ---
-    # 1. Ubah teks user ke TF-IDF
-    input_vec = vectorizer.transform([prompt]).toarray()
-    
-    # 2. Prediksi pakai Neural Network
-    res = model.predict(input_vec, verbose=0)[0]
-    
-    # 3. Ambil probabilitas tertinggi
-    best_class_idx = np.argmax(res)
-    probabilitas = res[best_class_idx]
-    best_tag = label_encoder.inverse_transform([best_class_idx])[0]
-    
-    # 4. Threshold: Jika AI ragu (di bawah 20%), anggap Fallback
-    if probabilitas < 0.20:
-        best_tag = 'fallback'
+    # --- PROSES NLP (dengan error handling) ---
+    try:
+        # 1. Ubah teks user ke TF-IDF
+        input_vec = vectorizer.transform([prompt]).toarray()
         
-    # 5. Ambil respons dari JSON
-    response = intents_dict[best_tag][0]
+        # 2. Prediksi pakai Neural Network
+        res = model.predict(input_vec, verbose=0)[0]
+        
+        # 3. Ambil probabilitas tertinggi
+        best_class_idx = np.argmax(res)
+        probabilitas = float(res[best_class_idx])
+        best_tag = label_encoder.inverse_transform([best_class_idx])[0]
+        
+        # 4. Threshold: Jika AI ragu (di bawah 20%), anggap Fallback
+        if probabilitas < 0.20:
+            best_tag = 'fallback'
+            
+        # 5. Ambil respons dari JSON (dengan fallback aman)
+        if best_tag in intents_dict and len(intents_dict[best_tag]) > 0:
+            response = intents_dict[best_tag][0]
+        elif 'fallback' in intents_dict:
+            response = intents_dict['fallback'][0]
+        else:
+            response = "Maaf, saya tidak mengerti pertanyaanmu. Coba tanya dengan kata lain ya."
+        
+    except Exception as e:
+        response = f"⚠️ Terjadi kesalahan saat memproses pesan: {str(e)}"
 
     # 6. Tampilkan jawaban bot ke layar
     st.session_state.messages.append({"role": "assistant", "content": response})
