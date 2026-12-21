@@ -16,7 +16,6 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 # ==========================================
 st.set_page_config(
     page_title="Chatbot Kesehatan Mental",
-    page_icon="🔬",
     layout="centered"
 )
 
@@ -96,7 +95,7 @@ intents_dict = {intent['tag']: intent['responses'] for intent in data['intents']
 # ==========================================
 # 4. TAMPILAN UI (USER INTERFACE)
 # ==========================================
-st.title("🧠 Chatbot Informasi Kesehatan Mental")
+st.title("🔬 Chatbot Informasi Kesehatan Mental")
 st.write("Halo! Saya adalah asisten virtual. Silakan tanya seputar edukasi kesehatan mental. Perlu diingat, saya **bukan pengganti psikolog atau psikiater**.")
 
 # Sidebar info
@@ -107,7 +106,7 @@ with st.sidebar:
     st.markdown("- **TF-IDF Vectorizer**")
     st.markdown("- **Label Encoder**")
     st.divider()
-    st.caption("Dibuat dengan ❤️ untuk edukasi kesehatan mental")
+    st.caption("Dibuat untuk edukasi kesehatan mental")
 
 # Menyimpan riwayat chat di session state
 if "messages" not in st.session_state:
