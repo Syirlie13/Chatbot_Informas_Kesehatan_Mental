@@ -19,6 +19,55 @@ st.set_page_config(
     layout="centered"
 )
 
+st.markdown("""
+<style>
+    /* Warna background utama yang lembut */
+    .stApp {
+        background-color: #f4f7fb;
+    }
+    
+    /* Header hero */
+    .hero-box {
+        background: linear-gradient(135deg, #4f8bf9 0%, #6a5acd 100%);
+        padding: 24px 28px;
+        border-radius: 16px;
+        color: white;
+        margin-bottom: 20px;
+        box-shadow: 0 4px 14px rgba(79, 139, 249, 0.25);
+    }
+    .hero-box h1 {
+        margin: 0;
+        font-size: 28px;
+        font-weight: 700;
+    }
+    .hero-box p {
+        margin-top: 8px;
+        margin-bottom: 0;
+        font-size: 15px;
+        opacity: 0.95;
+    }
+    
+    /* Bubble chat */
+    [data-testid="stChatMessage"] {
+        border-radius: 14px;
+        padding: 12px 16px;
+        margin-bottom: 10px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    
+    /* Disclaimer box */
+    .disclaimer-box {
+        background-color: #fff8e6;
+        border-left: 5px solid #f5a623;
+        padding: 12px 16px;
+        border-radius: 8px;
+        font-size: 14px;
+        color: #5c4400;
+        margin-bottom: 16px;
+    }
+</style>
+""", unsafe_allow_html=True)
+
 # ==========================================
 # 2. LOAD MODEL & DATA (dengan error handling)
 # ==========================================
