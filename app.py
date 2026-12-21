@@ -16,7 +16,7 @@ os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 # ==========================================
 st.set_page_config(
     page_title="Chatbot Kesehatan Mental",
-    page_icon="🧠",
+    page_icon="🔬",
     layout="centered"
 )
 
